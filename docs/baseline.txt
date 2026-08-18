@@ -1,0 +1,51 @@
+CLOUD-READY OPS - BASELINE
+
+VPC
+Name: CloudReadyOps-VPC
+CIDR: 10.0.0.0/16
+
+PUBLIC SUBNET
+Name: CloudReadyOps-Public
+CIDR: 10.0.1.0/24
+AZ: us-east-1a
+
+PRIVATE SUBNET 1
+Name: CloudReadyOps-Private
+CIDR: 10.0.2.0/24
+AZ: us-east-1a
+
+PRIVATE SUBNET 2
+Name: CloudReadyOps-Private-2
+CIDR: 10.0.3.0/24
+AZ: us-east-1b
+
+PUBLIC ROUTE
+0.0.0.0/0 -> Internet Gateway
+
+PRIVATE ROUTE
+10.0.0.0/16 -> local
+
+WEB SERVER
+Name: CloudReadyOps-Web
+Private IP: 10.0.1.25
+Public IP: 44.211.242.252 (temporary)
+OS: Ubuntu Server
+Web Server: Nginx
+HTTP: TCP 80
+SSH: TCP 22
+
+DATABASE
+Name: cloudreadyops-db
+Engine: MySQL
+Port: 3306
+Public access: No
+DB Subnet Group: cloudreadyops-db-subnet-group
+Endpoint:
+cloudreadyops-db.c0n0wu8aisrd.us-east-1.rds.amazonaws.com
+
+SG-WEB
+HTTP 80 -> 0.0.0.0/0
+SSH 22 -> My IP /32
+
+SG-DB
+MySQL 3306 -> CloudReadyOps-SG-Web
