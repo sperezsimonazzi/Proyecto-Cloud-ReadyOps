@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+
+{% block title %}My Tickets | Cloud-Ready Ops{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+
+    <div>
+        <p class="eyebrow">USER PORTAL</p>
+        <h1>Welcome, {{ session.username }}</h1>
+        <p class="muted">
+            Create and monitor your support incidents.
+        </p>
+    </div>
+
+    <a class="button-link" href="{{ url_for('new_ticket') }}">
+        + Create Ticket
+    </a>
+
+</div>
+
+<div class="card">
+
+    <h2>My Tickets</h2>
+
+    {% if tickets %}
+
+        <div class="ticket-list">
+
+        {% for ticket in tickets %}
+
+            <div class="ticket">
+
+                <div class="ticket-header">
+
+                    <div>
+                        <span class="ticket-id">
+                            #{{ ticket.id }}
+                        </span>
+
+                        <h3>{{ ticket.title }}</h3>
+                    </div>
+
+                    <span class="status">
+                        {{ ticket.status }}
+                    </span>
+
+                </div>
+
+                <p>{{ ticket.description }}</p>
+
+                <div class="ticket-meta">
+
+                    <span>
+                        Category:
+                        <strong>{{ ticket.category }}</strong>
+                    </span>
+
+                    <span>
+                        Priority:
+                        <strong>{{ ticket.priority }}</strong>
+                    </span>
+
+                    <span>
+                        Created:
+                        {{ ticket.created_at }}
+                    </span>
+
+                </div>
+
+                {% if ticket.resolution %}
+
+                    <div class="resolution">
+                        <strong>Resolution</strong>
+                        <p>{{ ticket.resolution }}</p>
+                    </div>
+
+                {% endif %}
+
+            </div>
+
+        {% endfor %}
+
+        </div>
+
+    {% else %}
+
+        <div class="empty">
+            No tickets created yet.
+        </div>
+
+    {% endif %}
+
+</div>
+
+{% endblock %}

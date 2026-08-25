@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Dashboard | Cloud-Ready Ops{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+
+    <div>
+        <p class="eyebrow">ADMINISTRATION</p>
+        <h1>Support Dashboard</h1>
+        <p class="muted">
+            Monitor and manage support incidents.
+        </p>
+    </div>
+
+</div>
+
+<div class="stats">
+
+    <div class="stat-card">
+        <span>Open</span>
+        <strong>{{ counts.open_count or 0 }}</strong>
+    </div>
+
+    <div class="stat-card">
+        <span>In Progress</span>
+        <strong>{{ counts.progress_count or 0 }}</strong>
+    </div>
+
+    <div class="stat-card">
+        <span>Resolved</span>
+        <strong>{{ counts.resolved_count or 0 }}</strong>
+    </div>
+
+</div>
+
+<div class="card">
+
+    <h2>All Tickets</h2>
+
+    {% if tickets %}
+
+        {% for ticket in tickets %}
+
+        <div class="admin-ticket">
+
+            <div class="ticket-header">
+
+                <div>
+                    <span class="ticket-id">
+                        #{{ ticket.id }}
+                    </span>
+
+                    <h3>{{ ticket.title }}</h3>
+
+                    <p class="muted">
+                        Created by {{ ticket.username }}
+                    </p>
+                </div>
+
+                <span class="status">
+                    {{ ticket.status }}
+                </span>
+
+            </div>
+
+            <p>{{ ticket.description }}</p>
+
+            <p>
+                Category:
+                <strong>{{ ticket.category }}</strong>
+            </p>
+
+            <form
+                method="POST"
+                action="{{ url_for('update_ticket', ticket_id=ticket.id) }}"
+            >
+
+                <div class="form-grid">
+
+                    <div>
+
+                        <label>Status</label>
+
+                        <select name="status">
+
+                            <option
+                                {% if ticket.status == 'Open' %}selected{% endif %}
+                            >
+                                Open
+                            </option>
+
+                            <option
+                                {% if ticket.status == 'In Progress' %}selected{% endif %}
+                            >
+                                In Progress
+                            </option>
+
+                            <option
+                                {% if ticket.status == 'Resolved' %}selected{% endif %}
+                            >
+                                Resolved
+                            </option>
+
+                        </select>
+
+                    </div>
+
+                    <div>
+
+                        <label>Priority</label>
+
+                        <select name="priority">
+
+                            {% for priority in ['Low','Medium','High','Critical'] %}
+
+                            <option
+                                {% if ticket.priority == priority %}
+                                    selected
+                                {% endif %}
+                            >
+                                {{ priority }}
+                            </option>
+
+                            {% endfor %}
+
+                        </select>
+
+                    </div>
+
+                </div>
+
+                <label>Resolution</label>
+
+                <textarea
+                    name="resolution"
+                    rows="3"
+                    placeholder="Describe the resolution..."
+                >{{ ticket.resolution or '' }}</textarea>
+
+                <button type="submit">
+                    Update Ticket
+                </button>
+
+            </form>
+
+        </div>
+
+        {% endfor %}
+
+    {% else %}
+
+        <div class="empty">
+            No support tickets available.
+        </div>
+
+    {% endif %}
+
+</div>
+
+{% endblock %}

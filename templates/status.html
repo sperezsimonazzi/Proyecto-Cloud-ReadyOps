@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+
+{% block title %}System Status | Cloud-Ready Ops{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+
+    <div>
+        <p class="eyebrow">MONITORING</p>
+        <h1>System Status</h1>
+
+        <p class="muted">
+            Real-time infrastructure connectivity check.
+        </p>
+    </div>
+
+</div>
+
+<div class="status-grid">
+
+    <div class="status-card">
+
+        <div class="status-dot online"></div>
+
+        <h2>Web Application</h2>
+
+        <strong>ONLINE</strong>
+
+        <p>
+            Flask application is responding.
+        </p>
+
+    </div>
+
+    <div class="status-card">
+
+        {% if database_online %}
+
+            <div class="status-dot online"></div>
+
+            <h2>Database</h2>
+
+            <strong>ONLINE</strong>
+
+        {% else %}
+
+            <div class="status-dot offline"></div>
+
+            <h2>Database</h2>
+
+            <strong>UNAVAILABLE</strong>
+
+        {% endif %}
+
+        <p>{{ database_message }}</p>
+
+    </div>
+
+</div>
+
+<div class="card">
+
+    <h2>Infrastructure</h2>
+
+    <div class="architecture-list">
+
+        <div>
+            <span>Compute</span>
+            <strong>Amazon EC2</strong>
+        </div>
+
+        <div>
+            <span>Operating System</span>
+            <strong>Ubuntu Server</strong>
+        </div>
+
+        <div>
+            <span>Web Server</span>
+            <strong>Nginx</strong>
+        </div>
+
+        <div>
+            <span>Application</span>
+            <strong>Python / Flask</strong>
+        </div>
+
+        <div>
+            <span>Database</span>
+            <strong>Amazon RDS MySQL</strong>
+        </div>
+
+        <div>
+            <span>Database Access</span>
+            <strong>Private</strong>
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

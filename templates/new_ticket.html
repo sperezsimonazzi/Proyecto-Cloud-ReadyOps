@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}Create Ticket | Cloud-Ready Ops{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+
+    <div>
+        <p class="eyebrow">IT SUPPORT</p>
+        <h1>Create Ticket</h1>
+        <p class="muted">
+            Report an infrastructure or access problem.
+        </p>
+    </div>
+
+</div>
+
+<div class="card form-card">
+
+    <form method="POST">
+
+        <label>Title</label>
+        <input
+            type="text"
+            name="title"
+            placeholder="Example: Cannot access the database"
+            maxlength="120"
+            required
+        >
+
+        <label>Description</label>
+        <textarea
+            name="description"
+            rows="5"
+            placeholder="Describe the incident..."
+            required
+        ></textarea>
+
+        <label>Category</label>
+
+        <select name="category" required>
+            <option value="Network">Network</option>
+            <option value="Web">Web</option>
+            <option value="Database">Database</option>
+            <option value="Access">Access</option>
+            <option value="Other">Other</option>
+        </select>
+
+        <label>Priority</label>
+
+        <select name="priority" required>
+            <option value="Low">Low</option>
+            <option value="Medium" selected>Medium</option>
+            <option value="High">High</option>
+            <option value="Critical">Critical</option>
+        </select>
+
+        <button type="submit">
+            Create Ticket
+        </button>
+
+    </form>
+
+</div>
+
+{% endblock %}

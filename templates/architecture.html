@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+
+{% block title %}Architecture | Cloud-Ready Ops{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+
+    <div>
+        <p class="eyebrow">AWS INFRASTRUCTURE</p>
+        <h1>Cloud Architecture</h1>
+
+        <p class="muted">
+            Three-layer infrastructure deployed in AWS.
+        </p>
+    </div>
+
+</div>
+
+<div class="architecture-flow">
+
+    <div class="architecture-node">
+        <small>CLIENT</small>
+        <strong>Internet</strong>
+    </div>
+
+    <div class="arrow">↓</div>
+
+    <div class="architecture-node">
+        <small>NETWORK</small>
+        <strong>Internet Gateway</strong>
+    </div>
+
+    <div class="arrow">↓</div>
+
+    <div class="architecture-node">
+        <small>PUBLIC SUBNET</small>
+        <strong>EC2 · Ubuntu · Nginx · Flask</strong>
+        <span>10.0.1.0/24</span>
+    </div>
+
+    <div class="arrow">↓ TCP 3306</div>
+
+    <div class="architecture-node">
+        <small>PRIVATE DATABASE LAYER</small>
+        <strong>Amazon RDS MySQL</strong>
+        <span>Public access disabled</span>
+    </div>
+
+</div>
+
+<div class="card">
+
+    <h2>Security Design</h2>
+
+    <div class="architecture-list">
+
+        <div>
+            <span>VPC</span>
+            <strong>10.0.0.0/16</strong>
+        </div>
+
+        <div>
+            <span>HTTP</span>
+            <strong>TCP 80 → Internet</strong>
+        </div>
+
+        <div>
+            <span>SSH</span>
+            <strong>TCP 22 → Restricted IP</strong>
+        </div>
+
+        <div>
+            <span>MySQL</span>
+            <strong>TCP 3306 → Web Security Group</strong>
+        </div>
+
+        <div>
+            <span>RDS</span>
+            <strong>Not publicly accessible</strong>
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

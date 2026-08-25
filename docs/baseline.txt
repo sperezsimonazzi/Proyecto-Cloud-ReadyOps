@@ -49,3 +49,112 @@ SSH 22 -> My IP /32
 
 SG-DB
 MySQL 3306 -> CloudReadyOps-SG-Web
+
+============================================================
+APPLICATION BASELINE
+============================================================
+
+Application:
+Cloud-Ready Ops IT Support Portal
+
+Application directory:
+/opt/cloudreadyops
+
+Application stack:
+Nginx
+Gunicorn
+Flask
+Amazon RDS MySQL
+
+------------------------------------------------------------
+NGINX
+------------------------------------------------------------
+
+Service:
+nginx
+
+Expected status:
+active (running)
+
+Public port:
+TCP 80
+
+Validation:
+sudo systemctl status nginx
+
+curl -I http://localhost/login
+
+Expected:
+HTTP/1.1 200 OK
+
+Nginx acts as reverse proxy to:
+127.0.0.1:8000
+
+------------------------------------------------------------
+CLOUD-READY OPS APPLICATION
+------------------------------------------------------------
+
+Linux service:
+cloudreadyops.service
+
+Expected status:
+active (running)
+
+Validation:
+sudo systemctl status cloudreadyops
+
+Gunicorn bind:
+127.0.0.1:8000
+
+Internal validation:
+curl -I http://127.0.0.1:8000/login
+
+Expected:
+HTTP/1.1 200 OK
+
+------------------------------------------------------------
+SYSTEM STATUS
+------------------------------------------------------------
+
+URL:
+/system-status
+
+Expected status:
+
+Application:
+ONLINE
+
+Database:
+ONLINE
+
+------------------------------------------------------------
+DATABASE
+------------------------------------------------------------
+
+Database:
+cloudreadyops
+
+Application tables:
+users
+tickets
+
+Demo roles:
+user
+admin
+
+Demo usernames:
+user_demo
+admin_demo
+
+Passwords:
+NOT STORED IN BASELINE
+
+------------------------------------------------------------
+APPLICATION FLOW
+------------------------------------------------------------
+
+Browser
+-> Nginx TCP 80
+-> Gunicorn 127.0.0.1:8000
+-> Flask
+-> Amazon RDS MySQL TCP 3306
