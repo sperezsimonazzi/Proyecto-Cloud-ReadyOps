@@ -1,0 +1,685 @@
+CLOUD-READY OPS
+RUNBOOK DE TROUBLESHOOTING - ENFOQUE OPERATIVO
+===============================================
+
+Objetivo
+--------
+Usar esta guía durante el troubleshooting del proyecto Cloud-Ready Ops.
+
+Este runbook está enfocado principalmente en FALLAS OPERATIVAS:
+- servicios detenidos
+- errores de Nginx
+- problemas de archivos o permisos
+- puertos ocupados
+- problemas de SSH
+- pérdida de conectividad con RDS
+- errores de autenticación MySQL
+- problemas de DNS
+- logs y validación
+
+No asumas que una configuración de AWS fue modificada.
+Primero revisá el síntoma, el servicio, la red y los logs.
+Recién después compará contra el baseline si hace falta.
+
+Regla principal:
+SÍNTOMA != CAUSA RAÍZ
+
+Metodología:
+1. Confirmar el síntoma.
+2. Identificar el componente afectado.
+3. Revisar estado del recurso.
+4. Probar conectividad.
+5. Revisar servicio.
+6. Revisar puerto.
+7. Revisar logs.
+8. Formular una hipótesis.
+9. Hacer una sola acción.
+10. Validar nuevamente.
+
+============================================================
+1. CHECK RÁPIDO ANTES DE EMPEZAR
+============================================================
+
+AWS:
+- CloudReadyOps-Web = Running
+- cloudreadyops-db = Available
+- Public IP actual de EC2 anotada
+- RDS endpoint disponible
+
+Desde Windows:
+Test-NetConnection <EC2_PUBLIC_IP> -Port 22
+
+Resultado esperado:
+TcpTestSucceeded : True
+
+Entrar por SSH:
+cd "D:\Proyecto CloudReadyOps Key"
+ssh -i .\CloudReadyOps-Key.pem ubuntu@<EC2_PUBLIC_IP>
+
+Una vez dentro:
+sudo systemctl status nginx
+curl -I http://localhost
+nc -vz <RDS_ENDPOINT> 3306
+
+Estado sano esperado:
+- nginx = active (running)
+- localhost = HTTP/1.1 200 OK
+- port 3306 = succeeded
+
+============================================================
+2. PROBLEMA: LA WEB NO ABRE
+============================================================
+
+Síntoma:
+El navegador no carga:
+http://<EC2_PUBLIC_IP>
+
+NO asumir inmediatamente que es AWS.
+
+PASO 1:
+sudo systemctl status nginx
+
+Esperado:
+Active: active (running)
+
+PASO 2:
+curl -I http://localhost
+
+Esperado:
+HTTP/1.1 200 OK
+
+Si localhost responde 200 pero la web no abre desde Internet:
+Nginx funciona. Investigar IP pública, Security Group, route table o Internet Gateway.
+
+Si localhost tampoco responde:
+investigar Nginx, puerto 80, configuración o archivos.
+
+PASO 3:
+sudo ss -ltnp | grep :80
+
+PASO 4:
+sudo tail -n 50 /var/log/nginx/error.log
+
+Tiempo real:
+sudo tail -f /var/log/nginx/error.log
+
+============================================================
+3. PROBLEMA: NGINX ESTÁ DETENIDO
+============================================================
+
+sudo systemctl status nginx
+sudo systemctl start nginx
+sudo systemctl status nginx
+curl -I http://localhost
+
+Si vuelve HTTP/1.1 200 OK:
+servicio restaurado.
+
+============================================================
+4. PROBLEMA: NGINX ESTÁ FAILED
+============================================================
+
+sudo systemctl status nginx
+
+No reiniciar repetidamente.
+
+Primero:
+sudo nginx -t
+
+Resultado sano:
+syntax is ok
+test is successful
+
+Después:
+sudo journalctl -u nginx --no-pager -n 50
+sudo tail -n 50 /var/log/nginx/error.log
+
+Si corregís algo:
+sudo nginx -t
+
+Si ahora da OK:
+sudo systemctl restart nginx
+
+Validar:
+sudo systemctl status nginx
+curl -I http://localhost
+
+============================================================
+5. PROBLEMA: ERROR 404
+============================================================
+
+La red y Nginx pueden estar funcionando, pero el recurso no existe.
+
+Revisar:
+sudo tail -n 50 /var/log/nginx/access.log
+ls -la /var/www/html
+cat /var/www/html/index.html
+
+Si aparece:
+GET /algo 404
+
+Conclusión:
+La petición llegó a Nginx. Investigar recurso solicitado o ubicación del archivo.
+
+============================================================
+6. PROBLEMA: PERMISSION DENIED EN NGINX
+============================================================
+
+Revisar:
+sudo tail -n 50 /var/log/nginx/error.log
+ls -l /var/www/html
+ls -l /var/www/html/index.html
+
+Si aparece "permission denied":
+la petición llegó, pero Nginx no puede leer el archivo.
+
+No cambiar permisos a ciegas.
+Primero identificar qué archivo está bloqueado.
+
+============================================================
+7. PROBLEMA: PUERTO 80 OCUPADO
+============================================================
+
+Síntoma:
+Nginx no inicia y aparece "address already in use".
+
+Revisar:
+sudo ss -ltnp | grep :80
+sudo nginx -t
+sudo journalctl -u nginx --no-pager -n 50
+
+Objetivo:
+identificar qué proceso usa el puerto 80.
+
+No matar procesos sin identificar primero qué son.
+
+============================================================
+8. NO HAY NADA NUEVO EN ACCESS.LOG
+============================================================
+
+Abrir:
+sudo tail -f /var/log/nginx/access.log
+
+Desde el navegador:
+recargar http://<EC2_PUBLIC_IP>
+
+Si aparece una línea nueva:
+la solicitud llegó a Nginx.
+Investigar código HTTP, archivo, configuración y error.log.
+
+Si NO aparece nada:
+la petición no está llegando a Nginx.
+Revisar IP pública, EC2 Running, SG-Web port 80, route table e IGW.
+
+============================================================
+9. PROBLEMA: SSH NO CONECTA
+============================================================
+
+Desde Windows:
+Test-NetConnection <EC2_PUBLIC_IP> -Port 22
+
+Si da False:
+revisar:
+- EC2 Running
+- Public IP actual
+- SG-Web SSH 22 desde My IP /32
+- route table
+- IGW
+
+Si da True pero SSH falla:
+ssh -i .\CloudReadyOps-Key.pem ubuntu@<EC2_PUBLIC_IP>
+
+Revisar:
+- usuario ubuntu
+- .pem correcta
+- permisos de .pem
+
+Si aparece "Permission denied (publickey)":
+pensar en autenticación, no en networking.
+
+============================================================
+10. KEY CON PERMISOS ABIERTOS
+============================================================
+
+Si aparece:
+WARNING: UNPROTECTED PRIVATE KEY FILE
+
+PowerShell:
+icacls ".\CloudReadyOps-Key.pem" /inheritance:r
+icacls ".\CloudReadyOps-Key.pem" /grant:r "$($env:USERNAME):(R)"
+
+Después:
+ssh -i .\CloudReadyOps-Key.pem ubuntu@<EC2_PUBLIC_IP>
+
+============================================================
+11. RDS NO RESPONDE DESDE EC2
+============================================================
+
+Primero:
+RDS = Available
+
+Desde EC2:
+getent hosts <RDS_ENDPOINT>
+
+Esperado:
+IP privada 10.0.x.x
+
+Después:
+nc -vz <RDS_ENDPOINT> 3306
+
+Esperado:
+succeeded
+
+Si DNS no resuelve:
+revisar endpoint / DNS / estado RDS.
+
+Si DNS resuelve pero 3306 falla:
+revisar SG-DB, puerto 3306 y SG-Web como source.
+
+Si 3306 responde:
+networking funciona.
+Si MySQL falla, investigar autenticación/configuración.
+
+============================================================
+12. MYSQL NO CONECTA PERO 3306 FUNCIONA
+============================================================
+
+mysql -h <RDS_ENDPOINT> -P 3306 -u admin -p
+
+Si nc funciona pero mysql falla:
+NO tocar networking.
+
+Revisar:
+- endpoint
+- puerto
+- usuario admin
+- contraseña
+- RDS Available
+
+============================================================
+13. MYSQL CONECTA PERO NO VEO LA TABLA
+============================================================
+
+SHOW DATABASES;
+USE cloudreadyops;
+SHOW TABLES;
+SELECT * FROM Empleados;
+
+Esperado:
++----+---------------+
+| id | nombre        |
++----+---------------+
+|  1 | Administrador |
++----+---------------+
+
+No recrear tablas antes de verificar si ya existen.
+
+============================================================
+14. EC2 NO TIENE INTERNET
+============================================================
+
+Desde EC2:
+ip route
+ping -c 4 8.8.8.8
+curl -I http://example.com
+
+Si 8.8.8.8 falla:
+pensar en routing.
+
+Si 8.8.8.8 funciona pero el nombre falla:
+pensar en DNS.
+
+Si hace falta comparar con baseline:
+0.0.0.0/0 -> CloudReadyOps-IGW
+
+============================================================
+15. LOGS IMPORTANTES
+============================================================
+
+NGINX ERROR LOG:
+sudo tail -n 50 /var/log/nginx/error.log
+
+Sirve para:
+- errores de configuración
+- archivos inaccesibles
+- permisos
+- errores internos
+
+NGINX ACCESS LOG:
+sudo tail -n 50 /var/log/nginx/access.log
+sudo tail -f /var/log/nginx/access.log
+
+Sirve para:
+- confirmar si una petición llegó
+- ver GET/POST
+- ver códigos 200, 403, 404, 500
+
+SYSTEMD / NGINX:
+sudo journalctl -u nginx --no-pager -n 50
+
+Sirve para:
+- servicio no inicia
+- crash
+- restart
+- errores de startup
+
+SSH / AUTH:
+sudo journalctl -u ssh --no-pager -n 50
+
+También puede existir:
+sudo tail -n 50 /var/log/auth.log
+
+Sirve para:
+- login fallido
+- usuario incorrecto
+- problemas de autenticación
+
+============================================================
+16. CÓDIGOS HTTP ÚTILES
+============================================================
+
+200 OK
+La página respondió correctamente.
+
+403 Forbidden
+La petición llegó, pero el acceso fue rechazado.
+Pensar en permisos/configuración.
+
+404 Not Found
+Nginx respondió, pero no encontró el recurso.
+
+500 Internal Server Error
+Error interno.
+Revisar error.log.
+
+502 Bad Gateway
+Nginx no pudo comunicarse con un backend.
+Menos probable en este proyecto porque la web es estática.
+
+============================================================
+17. SI EL MENTOR DICE "REVISÁ LOS LOGS"
+============================================================
+
+Primero preguntar:
+¿Qué componente está fallando?
+
+Si es web:
+sudo tail -n 50 /var/log/nginx/error.log
+sudo tail -n 50 /var/log/nginx/access.log
+
+Si Nginx no inicia:
+sudo journalctl -u nginx --no-pager -n 50
+sudo nginx -t
+
+Si es SSH:
+sudo journalctl -u ssh --no-pager -n 50
+
+Si es DB connectivity:
+primero:
+getent hosts <RDS_ENDPOINT>
+nc -vz <RDS_ENDPOINT> 3306
+
+IMPORTANTE:
+La web actual es estática.
+Si se rompe 3306, no necesariamente aparecerá un error en nginx/error.log.
+
+============================================================
+18. SI NO SÉ QUÉ FALLA
+============================================================
+
+Decir:
+"No quiero asumir la causa. Voy a reunir evidencia primero."
+
+Orden:
+1. ¿Qué síntoma veo?
+2. ¿Qué recurso está afectado?
+3. ¿Está Running/Available?
+4. ¿El puerto responde?
+5. ¿El servicio está activo?
+6. ¿La petición llega al log?
+7. ¿Qué error muestran los logs?
+8. ¿Qué hipótesis explica mejor esa evidencia?
+9. Hago una sola acción.
+10. Valido de nuevo.
+
+============================================================
+19. CUÁNDO MIRAR EL BASELINE
+============================================================
+
+Usar baseline cuando:
+- algo no coincide
+- querés confirmar un valor esperado
+- sospechás de una ruta
+- sospechás de un Security Group
+- necesitás restaurar el estado correcto
+
+El baseline responde:
+"¿Cómo debería estar?"
+
+El runbook responde:
+"¿Cómo investigo por qué no funciona?"
+
+============================================================
+20. SI NO PUEDO RESOLVERLO
+============================================================
+
+Decir:
+
+"Hasta este punto pude descartar el estado del recurso, la conectividad básica y el servicio.
+No quiero modificar configuraciones sin evidencia.
+Mi siguiente paso sería revisar información más específica o escalar el incidente con los resultados que ya tengo."
+
+Antes de escalar, resumir:
+- síntoma
+- pruebas realizadas
+- resultados
+- qué descartaste
+- estado actual
+
+============================================================
+21. VALIDACIÓN FINAL DESPUÉS DE CUALQUIER FIX
+============================================================
+
+WEB:
+sudo systemctl status nginx
+curl -I http://localhost
+navegador -> http://<EC2_PUBLIC_IP>
+
+SSH:
+Test-NetConnection <EC2_PUBLIC_IP> -Port 22
+ssh real
+
+RDS:
+nc -vz <RDS_ENDPOINT> 3306
+mysql -h <RDS_ENDPOINT> -P 3306 -u admin -p
+
+MYSQL:
+USE cloudreadyops;
+SELECT * FROM Empleados;
+
+Nunca decir "resolved" solo porque guardaste un cambio.
+Primero validar.
+
+============================================================
+22. RESUMEN MENTAL
+============================================================
+
+SÍNTOMA
+   ↓
+RECURSO
+   ↓
+CONECTIVIDAD
+   ↓
+SERVICIO
+   ↓
+PUERTO
+   ↓
+LOGS
+   ↓
+HIPÓTESIS
+   ↓
+UNA ACCIÓN
+   ↓
+VALIDACIÓN
+
+Recordá:
+- Timeout -> probablemente conectividad.
+- Permission denied -> autenticación/permisos.
+- Si aparece en access.log -> llegó a Nginx.
+- Si no aparece -> investigar antes de Nginx.
+- Si nc 3306 funciona pero mysql falla -> no tocar la red.
+- Si nginx -t falla -> revisar configuración antes de restart.
+
+============================================================
+APPLICATION TROUBLESHOOTING
+============================================================
+
+The Cloud-Ready Ops portal runs as a Linux systemd service.
+
+Service name:
+cloudreadyops
+
+------------------------------------------------------------
+PROBLEM: NGINX WORKS BUT APPLICATION DOES NOT LOAD
+------------------------------------------------------------
+
+Check Nginx:
+
+sudo systemctl status nginx
+
+Then check the application:
+
+sudo systemctl status cloudreadyops
+
+Expected:
+
+Active: active (running)
+
+Test Flask/Gunicorn directly:
+
+curl -I http://127.0.0.1:8000/login
+
+Expected:
+
+HTTP/1.1 200 OK
+
+INTERPRETATION:
+
+If 127.0.0.1:8000 works but localhost through Nginx fails:
+
+Investigate:
+- Nginx
+- reverse proxy configuration
+
+If 127.0.0.1:8000 also fails:
+
+Investigate:
+- cloudreadyops.service
+- Gunicorn
+- Flask application
+- application logs
+
+------------------------------------------------------------
+APPLICATION LOGS
+------------------------------------------------------------
+
+Last application logs:
+
+sudo journalctl -u cloudreadyops --no-pager -n 50
+
+Real-time logs:
+
+sudo journalctl -u cloudreadyops -f
+
+Exit real-time logs:
+
+Ctrl + C
+
+------------------------------------------------------------
+APPLICATION SERVICE
+------------------------------------------------------------
+
+Check:
+
+sudo systemctl status cloudreadyops
+
+Only restart after identifying a reason:
+
+sudo systemctl restart cloudreadyops
+
+Then validate:
+
+sudo systemctl status cloudreadyops
+
+curl -I http://127.0.0.1:8000/login
+
+curl -I http://localhost/login
+
+------------------------------------------------------------
+DATABASE STATUS FROM APPLICATION
+------------------------------------------------------------
+
+Open:
+
+/system-status
+
+Expected:
+
+Application: ONLINE
+Database: ONLINE
+
+If Application is ONLINE but Database is UNAVAILABLE:
+
+The web application is working.
+
+Investigate database connectivity:
+
+getent hosts <RDS_ENDPOINT>
+
+nc -vz <RDS_ENDPOINT> 3306
+
+If port 3306 succeeds:
+
+Investigate:
+- MySQL authentication
+- database credentials
+- application configuration
+
+Do not modify networking without evidence.
+
+------------------------------------------------------------
+UPDATED WEB TROUBLESHOOTING FLOW
+------------------------------------------------------------
+
+Website unavailable
+        |
+        v
+EC2 Running?
+        |
+        v
+Nginx active?
+        |
+        v
+curl http://localhost/login
+        |
+        v
+cloudreadyops active?
+        |
+        v
+curl http://127.0.0.1:8000/login
+        |
+        v
+Application logs
+        |
+        v
+Database status
+        |
+        v
+RDS connectivity
+        |
+        v
+One corrective action
+        |
+        v
+Validate again
+
